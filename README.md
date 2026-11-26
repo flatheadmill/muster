@@ -104,9 +104,15 @@ Wicket endpoint.
 
 ```console
 $ muster codex create --slug widget --seat sol --effort high
+$ muster codex configure --slug widget --seat sol --model gpt-6.1-sol --effort xhigh
 $ muster codex popup --slug widget --seat sol
 $ printf '%s\n' 'Implement the agreed change.' | muster messages send --slug widget-sol --from widget
 ```
+
+Configuring a named seat preserves its thread and address. The new model and
+effort apply on its next Muster resume or nudge; reopen an attached TUI to apply
+them there. Unlike the main participant, a named seat has no fallback settings
+to restore with `--clear`.
 
 Opening the conventional `sol` or `astra` seat creates it automatically with
 `xhigh` reasoning effort when needed:

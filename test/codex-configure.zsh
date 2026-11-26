@@ -218,7 +218,9 @@ check 'effort requires model' rejected
 configure --clear --model other --effort high
 check 'clear excludes model and effort' rejected
 configure --seat sol --model other --effort high
-check 'configure does not expose named-seat mutation' rejected
+check 'an unknown named seat is rejected' rejected
+configure --seat sol --clear
+check 'clear is limited to the main participant' rejected
 configure --model '' --effort high
 check 'empty model is rejected' rejected
 configure --model $'model\nother' --effort high
@@ -296,6 +298,31 @@ runner nudge widget sol <<< 'Fixture prompt.'
 check 'named nudge retains its own settings' jq -e \
     '.thread == "seat-thread" and .resumeConfig.model == "seat-model" and
      .resumeConfig.config.model_reasoning_effort == "xhigh"' "$work/log/queued.json"
+
+typeset seat_sid=$(<"$state/codex/widget/seats/sol/sid.json")
+configure --seat sol --model gpt-6-astra --effort high
+check 'named-seat configuration succeeds' succeeded
+check 'named-seat configuration reports when the preference takes effect' \
+    equals "$run_out" 'Saved Codex preference for widget-sol; it applies on the next Muster resume or nudge.'
+check 'named-seat configuration preserves its address' jq -e \
+    '. == {model:"gpt-6-astra",effort:"high",address:"widget-sol"}' \
+    "$state/codex/widget/seats/sol/config.json"
+check 'named-seat configuration leaves the SID untouched' \
+    equals "$(<"$state/codex/widget/seats/sol/sid.json")" "$seat_sid"
+seat_config=$(<"$state/codex/widget/seats/sol/config.json")
+MUSTER_TEST_FAIL_INSTALL=1 configure --seat sol --model other --effort low
+check 'failed named-seat installation reports failure' rejected
+check 'failed named-seat installation preserves the old preference' \
+    equals "$(<"$state/codex/widget/seats/sol/config.json")" "$seat_config"
+check 'failed named-seat installation cleans up its temporary file' \
+    equals "$(print -rl -- $state/codex/widget/seats/sol/.config.*(N))" ''
+runner tui widget sol
+check 'named TUI reads the newly saved preference' \
+    settings_match gpt-6-astra high "$work/log/probe.json"
+runner nudge widget sol <<< 'Fixture prompt.'
+check 'named nudge reads the newly saved preference' jq -e \
+    '.thread == "seat-thread" and .resumeConfig.model == "gpt-6-astra" and
+     .resumeConfig.config.model_reasoning_effort == "high"' "$work/log/queued.json"
 
 typeset invalid
 for invalid in \
