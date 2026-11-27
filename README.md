@@ -73,7 +73,7 @@ Missive receives the corresponding narrow roots, normally `~/.config/missive`
 and `~/.local/state/missive`, so its Keycloak session renewal, aliases, durable
 readers, cursors, locks, and send evidence remain usable inside the sandbox.
 
-The main window participant defaults to `gpt-5.6-sol` with `medium` reasoning effort. A window can save its own model and effort preference:
+The main window participant defaults to `gpt-6.2-sol` with `medium` reasoning effort. A window can save its own model and effort preference:
 
 ```console
 $ muster codex configure --slug widget --model gpt-6-astra --effort high

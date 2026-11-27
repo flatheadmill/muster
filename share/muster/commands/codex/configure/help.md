@@ -27,7 +27,7 @@ available with `--seat`.
 The preference is stored in `codex/<slug>/config.json` under Muster's state
 root, beside `sid.json`. It can be set before the thread exists. It does not
 register a participant or change its conversation ID, and follows the window
-when renamed. Without the file, the main participant uses `gpt-5.6-sol` with
+when renamed. Without the file, the main participant uses `gpt-6.2-sol` with
 `medium` effort. An invalid configuration causes an error.
 
 Changes apply on the next Muster resume or nudge. An already attached TUI is

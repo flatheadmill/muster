@@ -52,7 +52,7 @@ function codex_main_config_validate {
 function codex_main_settings {
     codex_main_config_file "$1"
     typeset config=$REPLY value
-    codex_main_model=gpt-5.6-sol
+    codex_main_model=gpt-6.2-sol
     codex_main_effort=medium
     [[ -e $config || -L $config ]] || return 0
     [[ -f $config && ! -L $config && -r $config ]] \

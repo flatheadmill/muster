@@ -135,7 +135,7 @@ check 'clearing an absent preference succeeds without creating state' \
     test ! -e "$state"
 runner settings widget
 check 'missing preference uses ordinary defaults' \
-    settings_match gpt-5.6-sol medium "$work/out"
+    settings_match gpt-6.2-sol medium "$work/out"
 check 'resume permissions admit Pinniped cache updates' jq -e \
     --arg path "$fixture_home/.config/pinniped" \
     '.runtimeWorkspaceRoots | index($path) != null' "$work/out"
@@ -348,7 +348,7 @@ configure --clear
 check 'clear removes even malformed JSON without copying defaults' test ! -e "$config"
 runner settings widget
 check 'clearing restores the ordinary defaults' \
-    settings_match gpt-5.6-sol medium "$work/out"
+    settings_match gpt-6.2-sol medium "$work/out"
 check 'configure and clear leave named-seat configuration unchanged' \
     equals "$(<"$state/codex/widget/seats/sol/config.json")" "$seat_config"
 check 'clear preserves the replacement SID' \
