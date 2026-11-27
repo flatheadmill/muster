@@ -18,8 +18,8 @@ function :execute:codex:popup {
     typeset model=
     if [[ ! -e $REPLY ]]; then
         case $o_seat in
-        (sol) model=gpt-6.1-sol ;;
-        (astra) model=gpt-6-astra ;;
+        (sol) model=gpt-6.2-sol ;;
+        (astra) model=gpt-6.2-astra ;;
         (*) model= ;;
         esac
     fi

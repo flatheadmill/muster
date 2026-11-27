@@ -76,7 +76,7 @@ readers, cursors, locks, and send evidence remain usable inside the sandbox.
 The main window participant defaults to `gpt-6.2-sol` with `medium` reasoning effort. A window can save its own model and effort preference:
 
 ```console
-$ muster codex configure --slug widget --model gpt-6-astra --effort high
+$ muster codex configure --slug widget --model gpt-6.2-astra --effort high
 $ muster codex configure --slug widget --clear
 ```
 
@@ -104,7 +104,7 @@ Wicket endpoint.
 
 ```console
 $ muster codex create --slug widget --seat sol --effort high
-$ muster codex configure --slug widget --seat sol --model gpt-6.1-sol --effort xhigh
+$ muster codex configure --slug widget --seat sol --model gpt-6.2-sol --effort xhigh
 $ muster codex popup --slug widget --seat sol
 $ printf '%s\n' 'Implement the agreed change.' | muster messages send --slug widget-sol --from widget
 ```
@@ -115,7 +115,7 @@ them there. Unlike the main participant, a named seat has no fallback settings
 to restore with `--clear`.
 
 Opening the conventional `sol` or `astra` seat creates it automatically with
-`xhigh` reasoning effort when needed:
+`xhigh` reasoning effort and the corresponding `gpt-6.2` model when needed:
 
 ```console
 $ muster codex popup --slug widget --seat sol
@@ -131,7 +131,7 @@ Codex 0.154.0 includes an experimental option for changing reasoning effort with
 reasoning_effort_override = true
 ```
 
-The option requires an OpenAI model using Responses Lite, including `gpt-6-astra` and `gpt-5.6-sol`. Codex records effort changes in conversation history while keeping request-level effort stable. This avoids invalidating the cached prefix solely because effort changed; it does not guarantee a cache hit. Switching models still uses a different model-specific cache.
+The option requires an OpenAI model using Responses Lite, including `gpt-6.2-astra` and `gpt-6.2-sol`. Codex records effort changes in conversation history while keeping request-level effort stable. This avoids invalidating the cached prefix solely because effort changed; it does not guarantee a cache hit. Switching models still uses a different model-specific cache.
 
 After changing the setting, close the Codex TUIs, restart Muster's shared Codex app-server when its turns have finished, and reopen the TUIs. Then select the desired effort in the TUI. Verify that `codex features list` reports `reasoning_effort_override` as `true`; a running app-server must restart to pick up the configuration change.
 
