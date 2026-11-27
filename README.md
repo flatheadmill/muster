@@ -158,6 +158,8 @@ $ muster fable run --slug widget
 ```
 
 Their Muster addresses are `widget-claude` and `widget-fable`.
+Claude uses `opus[1m]` with `xhigh` effort. Fable uses the rolling `fable[1m]`
+selector with `high` effort.
 
 ## Grok Build
 
