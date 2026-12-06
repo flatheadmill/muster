@@ -137,12 +137,14 @@ After changing the setting, close the Codex TUIs, restart Muster's shared Codex 
 
 ## Prompts
 
-`muster prompt` prints the generic Codex base instructions from
+`muster prompt base` prints the generic Codex base instructions from
 `~/code/athenaeum/docs/system-prompt.md`. Pane and seat context belong to
 separate developer instructions and are not part of this command.
 
 ```console
-$ muster prompt
+$ muster prompt base
+$ muster prompt seat --slug widget --seat main
+$ muster prompt seat --slug widget --seat astra
 ```
 
 Muster stores this prompt as the base instructions when it creates a new main

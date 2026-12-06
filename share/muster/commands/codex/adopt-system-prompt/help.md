@@ -13,8 +13,8 @@ Adopt the system prompt for this window's main Codex thread.
 
 ## DESCRIPTION
 `muster codex adopt-system-prompt` creates a persistent fork of an existing
-main Codex thread using the current output of `muster prompt`. The fork retains
-the conversation history and becomes the window's standing thread.
+main Codex thread using the current output of `muster prompt base`. The fork
+retains the conversation history and becomes the window's standing thread.
 
 The operation is deliberately cold. Stop the window's Codex TUI and its
 collaboration popup first. The command also refuses a queued nudge or a thread
