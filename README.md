@@ -149,8 +149,9 @@ $ muster prompt seat --slug widget --seat astra
 
 Muster stores this prompt as the base instructions when it creates a new main
 Codex thread. Existing threads retain the base instructions with which they
-were created. Named Codex seats do not receive this shared base-instruction
-override.
+were created. Astra seats receive the same short base instructions in place of
+Codex's model-supplied behavior instructions. Other named seats retain the
+model-supplied base.
 
 Muster looks for participant-specific developer instructions beside the project:
 
@@ -171,6 +172,7 @@ its conversation history, stop its Codex TUI and run:
 
 ```console
 $ muster codex adopt-system-prompt --slug widget
+$ muster codex adopt-system-prompt --slug widget --seat astra
 ```
 
 Muster creates a persistent fork, verifies it, preserves the old thread ID in

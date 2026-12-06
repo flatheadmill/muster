@@ -64,6 +64,14 @@ else
             mkdir -p "$MUSTER_STATE_HOME/codex/nudges/responses"
             :execute:codex:nudge
             ;;
+        (start-astra)
+            codex_session_start \
+                "$o_slug" \
+                "$MUSTER_STATE_HOME/codex/$o_slug/seats/astra/sid.json" \
+                "${o_slug}-astra" \
+                gpt-6.2-astra \
+                xhigh
+            ;;
         (*) exit 98 ;;
     esac
 fi
@@ -264,6 +272,17 @@ check 'new main thread receives its developer instructions' jq -e \
     '.developerInstructions == $instructions' "$work/log/start.json"
 check 'new main thread snapshots the generic system prompt' \
     equals "$(<"$state/codex/widget/system-prompt.md")" 'System prompt.'
+
+rm -f "$work/log/start.json"
+runner start-astra widget
+check 'new Astra creation succeeds' succeeded
+check 'new Astra thread receives the short system prompt' jq -e \
+    --arg prompt $'System prompt.\n' \
+    '.baseInstructions == $prompt and .model == "gpt-6.2-astra" and
+     .config.model_reasoning_effort == "xhigh"' "$work/log/start.json"
+check 'new Astra thread snapshots the short system prompt beside its SID' \
+    equals "$(<"$state/codex/widget/seats/astra/system-prompt.md")" 'System prompt.'
+rm -rf "$state/codex/widget/seats/astra"
 check 'TUI probe uses the same preference' \
     settings_match gpt-6-astra high "$work/log/probe.json"
 check 'TUI probe does not override the thread system prompt' jq -e \

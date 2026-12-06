@@ -28,8 +28,9 @@ The output of `muster prompt base` comes from
 `~/code/athenaeum/docs/system-prompt.md` and becomes the base instructions when
 Muster creates a main Codex thread. The prompt is snapshotted with the thread's
 local state. An existing thread keeps the base instructions with which it was
-created; editing `system-prompt.md` does not change that thread. Named Codex
-seats do not receive this base-instruction override.
+created; editing `system-prompt.md` does not change that thread. Astra seats
+receive the same short base instructions in place of Codex's model-supplied
+behavior instructions. Other named seats retain the model-supplied base.
 
 To move an existing main thread onto the current base instructions without
 losing its conversation history, stop its Codex TUI and collaboration popup,
@@ -37,6 +38,7 @@ then run:
 
 ```zsh
 muster codex adopt-system-prompt --slug <slug>
+muster codex adopt-system-prompt --slug <slug> --seat astra
 ```
 
 The cold adoption command creates and verifies a persistent fork, saves the old

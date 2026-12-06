@@ -64,9 +64,11 @@ function codex_main_settings {
 }
 
 function codex_system_prompt {
-    typeset slug=$1
-    muster_state_root
-    typeset directory=$REPLY/codex/$slug
+    typeset slug=$1 directory=${2:-}
+    if [[ -z $directory ]]; then
+        muster_state_root
+        directory=$REPLY/codex/$slug
+    fi
     typeset prompt=$directory/system-prompt.md
     mkdir -p -- $directory || abend 'fatal: unable to create Codex state: %s' "$directory"
     typeset staged=$(mktemp $directory/.prompt.XXXXXX) \
@@ -74,6 +76,11 @@ function codex_system_prompt {
     muster_prompt > $staged || abend 'fatal: unable to read system prompt'
     mv $staged $prompt || abend 'fatal: unable to install system prompt'
     REPLY=$prompt
+}
+
+function codex_uses_muster_system_prompt {
+    typeset slug=$1 address=$2
+    [[ $address == $slug || $address == ${slug}-astra ]]
 }
 
 function codex_developer_instructions {
@@ -419,8 +426,8 @@ function codex_session_start {
             || abend 'fatal: unable to prepare codex session id for slug %s' "$slug"
 
         codex_daemon_settings $slug $address $model $effort
-        if [[ $address == $slug ]]; then
-            codex_system_prompt $slug
+        if codex_uses_muster_system_prompt $slug $address; then
+            codex_system_prompt $slug $sid_dir
             codex_daemon_resume_config=$(jq -c --rawfile prompt "$REPLY" \
                 '. + {baseInstructions: $prompt}' <<< "$codex_daemon_resume_config") \
                 || abend 'fatal: unable to encode system prompt'
