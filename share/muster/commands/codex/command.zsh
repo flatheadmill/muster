@@ -63,6 +63,35 @@ function codex_main_settings {
     codex_main_effort=$(jq -r '.effort' <<< "$value")
 }
 
+function codex_system_prompt {
+    typeset slug=$1
+    muster_state_root
+    typeset directory=$REPLY/codex/$slug
+    typeset prompt=$directory/system-prompt.md
+    mkdir -p -- $directory || abend 'fatal: unable to create Codex state: %s' "$directory"
+    typeset staged=$(mktemp $directory/.prompt.XXXXXX) \
+        || abend 'fatal: unable to stage system prompt'
+    muster_prompt > $staged || abend 'fatal: unable to read system prompt'
+    mv $staged $prompt || abend 'fatal: unable to install system prompt'
+    REPLY=$prompt
+}
+
+function codex_developer_instructions {
+    typeset slug=$1 address=$2 participant=main
+    if [[ $address != $slug ]]; then
+        [[ $address == ${slug}-* ]] \
+            || abend 'fatal: Codex participant address does not belong to %s: %s' \
+                "$slug" "$address"
+        participant=${address#${slug}-}
+    fi
+    typeset instructions=$HOME/code/athenaeum/projects/$slug/system-prompts/$participant.md
+    [[ -e $instructions || -L $instructions ]] || return 1
+    [[ -f $instructions && ! -L $instructions && -r $instructions ]] \
+        || abend 'fatal: Codex developer instructions must be an ordinary readable file: %s' \
+            "$instructions"
+    REPLY=$instructions
+}
+
 function codex_daemon_settings {
     typeset slug=$1
     typeset address=${2:-$slug}
@@ -170,6 +199,12 @@ function codex_daemon_settings {
             } + if $effort == "" then {} else {model_reasoning_effort: $effort} end)
         })
     ')
+    if codex_developer_instructions "$slug" "$address"; then
+        codex_daemon_resume_config=$(jq -c --rawfile instructions "$REPLY" \
+            '. + {developerInstructions: $instructions}' \
+            <<< "$codex_daemon_resume_config") \
+            || abend 'fatal: unable to encode Codex developer instructions'
+    fi
     codex_mcp_cli_args=(
         --disable apps
         --disable multi_agent
@@ -384,6 +419,12 @@ function codex_session_start {
             || abend 'fatal: unable to prepare codex session id for slug %s' "$slug"
 
         codex_daemon_settings $slug $address $model $effort
+        if [[ $address == $slug ]]; then
+            codex_system_prompt $slug
+            codex_daemon_resume_config=$(jq -c --rawfile prompt "$REPLY" \
+                '. + {baseInstructions: $prompt}' <<< "$codex_daemon_resume_config") \
+                || abend 'fatal: unable to encode system prompt'
+        fi
         codex_app_server_ensure $codex_daemon_socket
         response=$(
             "$(codex_nudge_bin)" \

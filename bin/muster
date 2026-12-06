@@ -42,6 +42,11 @@ function muster_state_root {
     REPLY=${MUSTER_STATE_HOME:-$base/muster}
 }
 
+function muster_prompt {
+    typeset prompt=$HOME/code/athenaeum/docs/system-prompt.md
+    cat -- "$prompt" || abend 'fatal: unable to read system prompt: %s' "$prompt"
+}
+
 function muster_ssh_socket {
     if [[ $OSTYPE != darwin* ]]; then
         REPLY=${SSH_AUTH_SOCK:-}

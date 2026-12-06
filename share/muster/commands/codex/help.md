@@ -11,9 +11,11 @@ sharing the same window directory and Wicket endpoint.
 
 Sessions run through one shared Codex app-server. `muster codex create` creates
 a named seat, `muster codex configure` saves the main participant's model and
-effort preference, `muster codex tui` opens a thread in the terminal, `muster codex
-popup` opens a named seat in a persistent popup, and `muster codex nudge`
-submits a turn without attaching a TUI.
+effort preference, `muster codex adopt-system-prompt` moves an existing main
+participant onto a history-preserving fork with the current system prompt,
+`muster codex tui` opens a thread in the terminal, `muster codex popup` opens a
+named seat in a persistent popup, and `muster codex nudge` submits a turn
+without attaching a TUI.
 
 The physical window slug and participant address are distinct.
 `MUSTER_WINDOW_SLUG` contains the window name; `MUSTER_SLUG` contains the full

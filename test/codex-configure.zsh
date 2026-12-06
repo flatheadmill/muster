@@ -10,6 +10,8 @@ typeset work=$(mktemp -d ${TMPDIR:-/tmp}/muster-configure.XXXXXX) || exit 1
 trap 'chmod -R u+rwX "$work"; rm -rf -- "$work"' EXIT
 typeset fixture_home=$work/home state=$work/state fake_bin=$work/bin
 mkdir -p "$fixture_home" "$fake_bin" "$work/log"
+mkdir -p "$fixture_home/code/athenaeum/docs"
+print -r -- 'System prompt.' > "$fixture_home/code/athenaeum/docs/system-prompt.md"
 export MUSTER_TEST_ROOT=$root MUSTER_TEST_WORK=$work
 typeset node_bin=$(node -p 'process.execPath') || exit 1
 ln -s "$node_bin" "$fake_bin/node"
@@ -136,6 +138,10 @@ check 'clearing an absent preference succeeds without creating state' \
 runner settings widget
 check 'missing preference uses ordinary defaults' \
     settings_match gpt-6.2-sol medium "$work/out"
+check 'routine resume configuration has no system prompt override' jq -e \
+    'has("baseInstructions") | not' "$work/out"
+check 'missing main developer instructions are omitted' jq -e \
+    'has("developerInstructions") | not' "$work/out"
 check 'resume permissions admit Pinniped cache updates' jq -e \
     --arg path "$fixture_home/.config/pinniped" \
     '.runtimeWorkspaceRoots | index($path) != null' "$work/out"
@@ -171,6 +177,15 @@ check 'resume configuration disables spawned agents' jq -e \
      .config.features.multi_agent == false and
      .config.features.multi_agent_v2 == false' "$work/out"
 check 'reading defaults does not create state' test ! -e "$state"
+
+mkdir -p "$fixture_home/code/athenaeum/projects/widget/system-prompts"
+print -r -- 'Widget developer instructions.' \
+    > "$fixture_home/code/athenaeum/projects/widget/system-prompts/main.md"
+runner settings widget
+check 'main developer instructions are loaded verbatim' jq -e \
+    --arg instructions $'Widget developer instructions.\n' \
+    '.developerInstructions == $instructions' "$work/out"
+check 'reading developer instructions does not create state' test ! -e "$state"
 
 run "$root/bin/codex-nudge" \
     --socket "$work/app-server.sock" \
@@ -241,11 +256,26 @@ runner tui widget
 check 'first TUI creation succeeds' succeeded
 check 'new thread creation uses the preference' \
     settings_match gpt-6-astra high "$work/log/start.json"
+check 'new main thread receives the generic system prompt' jq -e \
+    --arg prompt $'System prompt.\n' \
+    '.baseInstructions == $prompt' "$work/log/start.json"
+check 'new main thread receives its developer instructions' jq -e \
+    --arg instructions $'Widget developer instructions.\n' \
+    '.developerInstructions == $instructions' "$work/log/start.json"
+check 'new main thread snapshots the generic system prompt' \
+    equals "$(<"$state/codex/widget/system-prompt.md")" 'System prompt.'
 check 'TUI probe uses the same preference' \
     settings_match gpt-6-astra high "$work/log/probe.json"
+check 'TUI probe does not override the thread system prompt' jq -e \
+    'has("baseInstructions") | not' "$work/log/probe.json"
+check 'TUI probe carries the main developer instructions' jq -e \
+    --arg instructions $'Widget developer instructions.\n' \
+    '.developerInstructions == $instructions' "$work/log/probe.json"
 check 'TUI arguments carry the same model and effort' jq -e \
     '.[index("--model") + 1] == "gpt-6-astra" and
      any(.[]; . == "model_reasoning_effort=\"high\"")' "$work/log/tui.json"
+check 'main TUI arguments have no model-instructions override' jq -e \
+    'all(.[]; startswith("model_instructions_file=") | not)' "$work/log/tui.json"
 check 'TUI arguments disable spawned agents' jq -e '
     . as $args |
     any(range(0; length - 1); $args[.] == "--disable" and $args[. + 1] == "multi_agent") and
@@ -260,6 +290,8 @@ runner nudge widget <<< 'Fixture prompt.'
 check 'nudge succeeds through the queue' succeeded
 check 'nudge reads the newly saved preference' jq -e \
     '.thread == "fixture-thread" and .resumeConfig.model == "gpt-6.1-sol" and
+     (.resumeConfig | has("baseInstructions") | not) and
+     .resumeConfig.developerInstructions == "Widget developer instructions.\n" and
      .resumeConfig.config.model_reasoning_effort == "low" and
      .resumeConfig.config.agents.enabled == false and
      .resumeConfig.config.features.multi_agent == false and
@@ -294,9 +326,21 @@ print -r -- '{invalid' > "$config"
 runner tui widget sol
 check 'named TUI retains its own settings despite an invalid main preference' \
     settings_match seat-model xhigh "$work/log/probe.json"
+check 'named TUI resume configuration has no prompt override' jq -e \
+    '(has("baseInstructions") | not) and
+     (has("developerInstructions") | not)' "$work/log/probe.json"
+check 'named TUI arguments have no prompt override' jq -e \
+    'all(.[]; startswith("model_instructions_file=") | not)' "$work/log/tui.json"
+print -r -- 'Sol developer instructions.' \
+    > "$fixture_home/code/athenaeum/projects/widget/system-prompts/sol.md"
+runner tui widget sol
+check 'named TUI receives only its own developer instructions' jq -e \
+    --arg instructions $'Sol developer instructions.\n' \
+    '.developerInstructions == $instructions' "$work/log/probe.json"
 runner nudge widget sol <<< 'Fixture prompt.'
 check 'named nudge retains its own settings' jq -e \
     '.thread == "seat-thread" and .resumeConfig.model == "seat-model" and
+     .resumeConfig.developerInstructions == "Sol developer instructions.\n" and
      .resumeConfig.config.model_reasoning_effort == "xhigh"' "$work/log/queued.json"
 
 typeset seat_sid=$(<"$state/codex/widget/seats/sol/sid.json")

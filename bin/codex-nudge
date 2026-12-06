@@ -11,13 +11,15 @@ const DEFAULT_TIMEOUT_MS = 5000;
 function usage() {
     process.stdout.write(`Usage: codex-nudge --socket PATH [--thread ID] [--resume-config JSON] [--timeout MS] [--probe | --initialize-only | --read-thread] [PROMPT]\n` +
         `       codex-nudge --socket PATH --start-thread --resume-config JSON\n` +
+        `       codex-nudge --socket PATH --thread ID --fork-thread --resume-config JSON\n` +
         `       codex-nudge --socket PATH --start-server --log PATH\n\n` +
         `Submit one prompt to a running Codex app-server over its Unix socket.\n` +
         `If PROMPT is omitted, read it from standard input. --probe connects and\n` +
         `resumes the thread without starting a turn. --initialize-only checks the\n` +
         `app-server without loading a thread. --read-thread reports status without\n` +
         `resuming the thread. --start-thread creates a persistent\n` +
-        `thread and prints its ID. --start-server launches a detached app-server\n` +
+        `thread and prints its ID. --fork-thread creates a persistent child with\n` +
+        `the parent's history and prints its ID. --start-server launches a detached app-server\n` +
         `and prints its PID.\n`);
 }
 
@@ -30,6 +32,7 @@ function parseArgs(argv) {
         initializeOnly: false,
         readThread: false,
         startThread: false,
+        forkThread: false,
         startServer: false,
         log: null,
         resumeConfig: {},
@@ -63,6 +66,9 @@ function parseArgs(argv) {
             case '--start-thread':
                 options.startThread = true;
                 break;
+            case '--fork-thread':
+                options.forkThread = true;
+                break;
             case '--start-server':
                 options.startServer = true;
                 break;
@@ -93,8 +99,9 @@ function parseArgs(argv) {
     if (!options.initializeOnly && !options.startThread && !options.startServer && !options.thread) {
         throw new Error('--thread is required');
     }
-    if ([options.initializeOnly, options.readThread, options.probe].filter(Boolean).length > 1) {
-        throw new Error('--initialize-only, --read-thread, and --probe cannot be combined');
+    if ([options.initializeOnly, options.readThread, options.probe, options.startThread,
+        options.forkThread, options.startServer].filter(Boolean).length > 1) {
+        throw new Error('thread operations cannot be combined');
     }
     if (options.readThread && options.prompt !== null) {
         throw new Error('--read-thread cannot be combined with a prompt');
@@ -103,6 +110,9 @@ function parseArgs(argv) {
         (options.initializeOnly || options.readThread || options.probe || options.thread ||
             options.prompt !== null)) {
         throw new Error('--start-thread cannot be combined with other thread operations');
+    }
+    if (options.forkThread && options.prompt !== null) {
+        throw new Error('--fork-thread cannot be combined with a prompt');
     }
     if (options.startServer &&
         (options.initializeOnly || options.readThread || options.startThread || options.probe ||
@@ -328,11 +338,11 @@ async function main() {
     }
 
     if (!options.probe && !options.initializeOnly && !options.readThread && !options.startThread &&
-        options.prompt === null) {
+        !options.forkThread && options.prompt === null) {
         options.prompt = await readStdin();
     }
     if (!options.probe && !options.initializeOnly && !options.readThread && !options.startThread &&
-        !options.prompt.trim()) {
+        !options.forkThread && !options.prompt.trim()) {
         throw new Error('prompt is empty');
     }
 
@@ -391,6 +401,24 @@ async function main() {
                     content: [{ type: 'input_text', text: '' }],
                 }],
             });
+            process.stdout.write(`${JSON.stringify({ threadId })}\n`);
+            return;
+        }
+
+        if (options.forkThread) {
+            const forked = await rpc.request('thread/fork', {
+                ...options.resumeConfig,
+                threadId: options.thread,
+                ephemeral: false,
+                excludeTurns: true,
+            });
+            const threadId = forked?.thread?.id;
+            if (typeof threadId !== 'string' || !threadId.trim()) {
+                throw new Error('thread/fork returned no thread id');
+            }
+            if (forked.thread.ephemeral) {
+                throw new Error('thread/fork returned an ephemeral thread');
+            }
             process.stdout.write(`${JSON.stringify({ threadId })}\n`);
             return;
         }

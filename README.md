@@ -135,6 +135,45 @@ The option requires an OpenAI model using Responses Lite, including `gpt-6.2-ast
 
 After changing the setting, close the Codex TUIs, restart Muster's shared Codex app-server when its turns have finished, and reopen the TUIs. Then select the desired effort in the TUI. Verify that `codex features list` reports `reasoning_effort_override` as `true`; a running app-server must restart to pick up the configuration change.
 
+## Prompts
+
+`muster prompt` prints the generic Codex base instructions from
+`~/code/athenaeum/docs/system-prompt.md`. Pane and seat context belong to
+separate developer instructions and are not part of this command.
+
+```console
+$ muster prompt
+```
+
+Muster stores this prompt as the base instructions when it creates a new main
+Codex thread. Existing threads retain the base instructions with which they
+were created. Named Codex seats do not receive this shared base-instruction
+override.
+
+Muster looks for participant-specific developer instructions beside the project:
+
+```text
+~/code/athenaeum/projects/<slug>/system-prompts/main.md
+~/code/athenaeum/projects/<slug>/system-prompts/astra.md
+~/code/athenaeum/projects/<slug>/system-prompts/sol.md
+```
+
+When the corresponding file exists, Muster sends its verbatim contents as that
+participant's `developerInstructions` on creation and every resume or nudge. A
+cold resume after restarting the shared app-server applies a changed file to an
+existing thread. Each participant receives only its own file; absent files are
+omitted.
+
+To move an existing main thread onto the current system prompt without losing
+its conversation history, stop its Codex TUI and run:
+
+```console
+$ muster codex adopt-system-prompt --slug widget
+```
+
+Muster creates a persistent fork, verifies it, preserves the old thread ID in
+`sid.previous.json`, and installs the fork as the window's standing thread.
+
 ## Collaboration
 
 A persistent collaboration popup opens the standing Codex thread in a private
