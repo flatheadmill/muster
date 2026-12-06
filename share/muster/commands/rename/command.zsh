@@ -58,6 +58,12 @@ function muster_rename_require_session_absent {
         fi
         return 0
     fi
+    if [[ $server == muster-claude ]]; then
+        if muster_claude_session_exists $name; then
+            abend 'fatal: %s participant session exists: %s' "$description" "$name"
+        fi
+        return 0
+    fi
     env -u TMUX tmux -L $server has-session -t "=$name" 2>/dev/null &&
         abend 'fatal: %s participant session exists: %s' "$description" "$name"
 }
@@ -368,6 +374,8 @@ function :execute:rename {
         done
         muster_rename_require_session_absent muster-claude ${o_slug}-claude source
         muster_rename_require_session_absent muster-claude ${o_to}-claude destination
+        muster_rename_require_session_absent muster-claude ${o_slug}-opus source
+        muster_rename_require_session_absent muster-claude ${o_to}-opus destination
         muster_rename_require_session_absent muster-claude ${o_slug}-fable source
         muster_rename_require_session_absent muster-claude ${o_to}-fable destination
         muster_rename_require_session_absent muster-grok ${o_slug}-grok source

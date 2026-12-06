@@ -187,7 +187,7 @@ $ muster collaboration --slug widget
 
 ## Claude Code
 
-Claude and Fable run as persistent participants in private tmux popups. Muster
+Opus and Fable run as persistent Claude Code participants in private tmux popups. Muster
 creates their session IDs automatically, initializes each conversation with
 `Ping.`, and resumes it after a process restart.
 
@@ -196,9 +196,28 @@ $ muster claude run --slug widget
 $ muster fable run --slug widget
 ```
 
-Their Muster addresses are `widget-claude` and `widget-fable`.
-Claude uses `opus[1m]` with `xhigh` effort. Fable uses the rolling `fable[1m]`
+Their Muster addresses are `widget-opus` and `widget-fable`.
+Opus uses `opus[1m]` with `xhigh` effort. Fable uses the rolling `fable[1m]`
 selector with `high` effort.
+
+Existing Claude participants keep their UUIDs and transcripts when adopting the
+Opus address. Preview all registrations and mailbox moves, stop Claude/Opus
+processes and listeners, and perform the cold conversion:
+
+```console
+$ muster claude migrate-address --dry-run > opus-preflight.json
+$ muster claude migrate-address > opus-cutover.json
+```
+
+The second command requires the processes to be stopped. It moves whole
+mailboxes on the same filesystem and refuses destination collisions. Rerun it
+while still cold after an interruption; completed moves are left intact.
+The preflight reports missing transcripts without creating them. See
+`muster claude migrate-address --help` for the complete cutover and recovery
+contract. The launcher refuses a remaining legacy tmux session, and mailbox
+operations reject retired `-claude` addresses with `-opus` as the replacement.
+The command name, `claude` state namespace and `muster-claude` tmux server stay
+unchanged.
 
 ## Grok Build
 

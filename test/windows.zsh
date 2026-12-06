@@ -144,7 +144,7 @@ if jq -e '
         {window:"alpha", address:"alpha-sol", harness:"codex", thread_id:"thread-shared"},
         {window:"beta", address:"beta", harness:"codex", thread_id:"thread-shared"},
         {window:"beta", address:"beta-grok", harness:"grok"},
-        {window:"zeta", address:"zeta-claude", harness:"claude"}
+        {window:"zeta", address:"zeta-opus", harness:"claude"}
     ]
 ' $stdout_file >/dev/null; then
     pass 'full inventory is complete and deterministically sorted'

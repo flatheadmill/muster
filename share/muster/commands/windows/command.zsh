@@ -304,7 +304,7 @@ function :execute:windows {
         || abend 'fatal: usage: muster windows --json'
 
     muster_state_root
-    typeset state_root=$REPLY namespace harness
+    typeset state_root=$REPLY namespace harness suffix
     typeset -a muster_windows_rows=()
     typeset -A muster_windows_seen=()
 
@@ -326,12 +326,14 @@ function :execute:windows {
     fi
 
     for harness in claude fable grok; do
+        suffix=$harness
+        [[ $harness != claude ]] || suffix=opus
         namespace=$state_root/$harness
         if [[ -e $namespace || -L $namespace ]]; then
             muster_windows_require_directory "$namespace" \
                 "${(C)harness} state namespace"
             muster_windows_inventory_uuid_harness \
-                "$namespace" "$harness" "$harness" "${(C)harness}"
+                "$namespace" "$harness" "$suffix" "${(C)harness}"
         fi
     done
 

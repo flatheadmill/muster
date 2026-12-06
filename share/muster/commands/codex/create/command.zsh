@@ -15,7 +15,7 @@ function :execute:codex:create {
     muster_window_slug $o_slug
     muster_window_slug $o_seat
     case $o_seat in
-        (codex|audit|bench) abend 'fatal: reserved participant seat: %s' "$o_seat" ;;
+        (codex|audit|bench|claude|opus) abend 'fatal: reserved participant seat: %s' "$o_seat" ;;
     esac
     case $o_effort in
         (low|medium|high|xhigh) ;;

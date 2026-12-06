@@ -188,7 +188,7 @@ run_muster omp migrate --slug widget
 check 'already-converted invocation is harmless' test $run_code -eq 0
 run_muster messages read --slug widget-audit
 check 'audit resumes the unread mailbox cursor' test "$run_out" = $'--- message 002 ---\nunread-message'
-print -r -- response | run_muster messages send --slug widget-claude --from widget-audit
+print -r -- response | run_muster messages send --slug widget-opus --from widget-audit
 check 'audit replies under its new address' test $run_code -eq 0
 typeset replies=( $state/messages/widget-audit/.outbox/*(N) )
 check 'audit records its new reply' test ${#replies} -eq 2
@@ -343,7 +343,7 @@ for layout in absent legacy; do
         print -r -- '"existing-codex-thread"' > $registration/sid.json
         : > $work/nudges
         jq -cn --arg slug $participant \
-            '{slug:$slug, from:"widget-claude", message:"existing participant message"}' |
+            '{slug:$slug, from:"widget-opus", message:"existing participant message"}' |
             run_fixture zsh $work/send.zsh
         check "$layout OMP state permits delivery to existing Codex $seat" test $run_code -eq 0
         check "existing Codex $seat retains its wake address" \
@@ -353,7 +353,7 @@ for layout in absent legacy; do
         check "existing Codex $seat reads its delivered message" \
             grep -qxF 'existing participant message' $work/out
         print -r -- 'existing participant reply' |
-            run_muster messages send --slug widget-claude --from $participant
+            run_muster messages send --slug widget-opus --from $participant
         check "$layout OMP state permits existing Codex $seat to reply" test $run_code -eq 0
         run_muster windows --json
         check "inventory retains existing Codex $seat before conversion" jq -e --arg address $participant \
@@ -442,12 +442,12 @@ check 'fresh launch refuses an unowned existing mailbox' test $run_code -ne 0
 check 'mailbox collision creates no seat state' test ! -e $room
 
 reset_case
-mkdir -p $state/messages/widget-claude/.outbox
-chmod 500 $state/messages/widget-claude/.outbox
-print -r -- message | run_muster messages send --slug widget-grok --from widget-claude
+mkdir -p $state/messages/widget-opus/.outbox
+chmod 500 $state/messages/widget-opus/.outbox
+print -r -- message | run_muster messages send --slug widget-grok --from widget-opus
 check 'unwritable sender outbox fails before publication' test $run_code -ne 0
 check 'unwritable sender creates no recipient mailbox' test ! -e $state/messages/widget-grok
-chmod 700 $state/messages/widget-claude/.outbox
+chmod 700 $state/messages/widget-opus/.outbox
 
 typeset preparation
 for preparation in missing invalid valid; do
