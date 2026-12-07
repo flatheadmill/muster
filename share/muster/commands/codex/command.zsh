@@ -80,7 +80,7 @@ function codex_system_prompt {
 
 function codex_uses_muster_system_prompt {
     typeset slug=$1 address=$2
-    [[ $address == $slug || $address == ${slug}-astra ]]
+    [[ $address == $slug || $address == ${slug}-astra || $address == ${slug}-sol ]]
 }
 
 function codex_developer_instructions {

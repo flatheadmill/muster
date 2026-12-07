@@ -72,6 +72,14 @@ else
                 gpt-6.2-astra \
                 xhigh
             ;;
+        (start-sol)
+            codex_session_start \
+                "$o_slug" \
+                "$MUSTER_STATE_HOME/codex/$o_slug/seats/sol/sid.json" \
+                "${o_slug}-sol" \
+                gpt-6.2-sol \
+                xhigh
+            ;;
         (*) exit 98 ;;
     esac
 fi
@@ -283,6 +291,17 @@ check 'new Astra thread receives the short system prompt' jq -e \
 check 'new Astra thread snapshots the short system prompt beside its SID' \
     equals "$(<"$state/codex/widget/seats/astra/system-prompt.md")" 'System prompt.'
 rm -rf "$state/codex/widget/seats/astra"
+
+rm -f "$work/log/start.json"
+runner start-sol widget
+check 'new Sol creation succeeds' succeeded
+check 'new Sol thread receives the short system prompt' jq -e \
+    --arg prompt $'System prompt.\n' \
+    '.baseInstructions == $prompt and .model == "gpt-6.2-sol" and
+     .config.model_reasoning_effort == "xhigh"' "$work/log/start.json"
+check 'new Sol thread snapshots the short system prompt beside its SID' \
+    equals "$(<"$state/codex/widget/seats/sol/system-prompt.md")" 'System prompt.'
+rm -rf "$state/codex/widget/seats/sol"
 check 'TUI probe uses the same preference' \
     settings_match gpt-6-astra high "$work/log/probe.json"
 check 'TUI probe does not override the thread system prompt' jq -e \
