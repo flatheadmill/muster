@@ -73,6 +73,11 @@ Missive receives the corresponding narrow roots, normally `~/.config/missive`
 and `~/.local/state/missive`, so its Keycloak session renewal, aliases, durable
 readers, cursors, locks, and send evidence remain usable inside the sandbox.
 
+Hobnob's state directory, normally `~/.local/state/hobnob`, is writable and its
+`participant.socket` is admitted explicitly. This lets a standing window use
+Hobnob's credentialless resident commands without admitting the operator socket,
+Hobnob configuration, or DLS credential inventory.
+
 The main window participant defaults to `gpt-6.2-sol` with `medium` reasoning effort. A window can save its own model and effort preference:
 
 ```console

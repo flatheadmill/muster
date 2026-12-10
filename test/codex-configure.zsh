@@ -188,6 +188,15 @@ check 'resume permissions admit Missive reader state updates' jq -e \
 check 'named permission profile admits the Missive state directory' jq -e \
     --arg path "$fixture_home/.local/state/missive" \
     '.config.permissions.muster.workspace_roots[$path] == true' "$work/out"
+check 'resume permissions admit Hobnob participant state' jq -e \
+    --arg path "$fixture_home/.local/state/hobnob" \
+    '.runtimeWorkspaceRoots | index($path) != null' "$work/out"
+check 'named permission profile admits the Hobnob state directory' jq -e \
+    --arg path "$fixture_home/.local/state/hobnob" \
+    '.config.permissions.muster.workspace_roots[$path] == true' "$work/out"
+check 'named permission profile admits the Hobnob participant socket' jq -e \
+    --arg path "$fixture_home/.local/state/hobnob/participant.socket" \
+    '.config.permissions.muster.network.unix_sockets[$path] == "allow"' "$work/out"
 check 'resume configuration disables spawned agents' jq -e \
     '.config.agents.enabled == false and
      .config.features.multi_agent == false and
