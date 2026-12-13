@@ -105,16 +105,16 @@ function muster_windows_codex_thread_id {
 }
 
 function muster_windows_uuid_token {
-    typeset registration_path=$1 description=$2 value
+    typeset registration_path=$1 description=$2
     muster_windows_require_file "$registration_path" "$description"
-    value=$(<$registration_path)
-    [[ -n $value ]] \
+    [[ -s $registration_path ]] \
         || abend 'fatal: empty %s in %s' "$description" "$registration_path"
-    jq -en --arg id "$value" '
-        $id | test("^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$")
-    ' >/dev/null \
+    # Validate the file before command substitution strips trailing newlines.
+    REPLY=$(jq -Rers '
+        rtrimstr("\n") |
+        select(test("\\A[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\\z"))
+    ' "$registration_path") \
         || abend 'fatal: invalid %s in %s' "$description" "$registration_path"
-    REPLY=$value
 }
 
 function muster_windows_add_row {
@@ -336,6 +336,12 @@ function :execute:windows {
                 "$namespace" "$harness" "$suffix" "${(C)harness}"
         fi
     done
+
+    namespace=$state_root/neon
+    if [[ -e $namespace || -L $namespace ]]; then
+        muster_windows_require_directory "$namespace" 'Antigravity state namespace'
+        muster_windows_inventory_uuid_harness "$namespace" antigravity neon Antigravity
+    fi
 
     namespace=$state_root/omp
     if [[ -e $namespace || -L $namespace ]]; then

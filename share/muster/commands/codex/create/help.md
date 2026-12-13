@@ -17,5 +17,6 @@ terminal UI. The participant address is `<slug>-<seat>`, it works from
 `~/pane/<slug>`, and it uses the selected model and reasoning effort.
 
 Creation is explicit. `muster codex popup` opens the seat after it exists.
+The names `codex`, `audit`, `bench`, `claude`, `opus` and `neon` are reserved.
 ## OPTIONS
 > options

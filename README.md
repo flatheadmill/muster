@@ -248,6 +248,26 @@ for that address when it should participate in the workspace conversation.
 $ muster messages monitor --slug widget-grok
 ```
 
+## Neon
+
+From tmux, open Antigravity CLI with `Ctrl+A N` or run:
+
+```console
+$ muster neon run --slug widget
+```
+
+The private session runs `gemini-4-neon-xhigh` from `~/pane/widget` with
+`~/code` and Muster's state root added as workspace directories. Muster grants
+scoped write permission to the state root so sandboxed message commands can
+update inbox cursors. On first launch it sends one `Ping.` to register the conversation UUID in
+`neon/widget/sid` under Muster state. Reopening attaches to the running
+session or resumes that UUID. If registration fails, see `muster neon run
+--help` before retrying. Trust decisions remain with the user.
+
+The address is `widget-neon`. Neon uses `muster messages listen` as a one-shot
+background listener, re-arms it before reading after exit zero and never
+substitutes `messages monitor` or inbox polling.
+
 ## OMP
 
 Each window has independent audit and bench conversations. Prepare the seat's
