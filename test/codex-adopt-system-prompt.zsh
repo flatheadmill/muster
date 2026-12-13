@@ -6,14 +6,19 @@ typeset root=${ZSH_ARGZERO:A:h:h}
 typeset work=$(mktemp -d ${TMPDIR:-/tmp}/muster-adopt-prompt.XXXXXX) || exit 1
 trap 'rm -rf -- "$work"' EXIT
 typeset fixture_home=$work/home state=$work/state fake_bin=$work/bin
-typeset room=$state/codex/widget
+typeset room=$state/codex/widget seat=$state/codex/widget/seats/astra
 mkdir -p $fixture_home/code/athenaeum/docs \
     $fixture_home/code/athenaeum/projects/widget/system-prompts \
-    $fixture_home/pane/widget $room $fake_bin $work/log
+    $fixture_home/pane/widget $room $seat $fake_bin $work/log
 print -r -- 'Generic system prompt.' > $fixture_home/code/athenaeum/docs/system-prompt.md
 print -r -- 'Widget developer instructions.' \
     > $fixture_home/code/athenaeum/projects/widget/system-prompts/main.md
+print -r -- 'Astra developer instructions.' \
+    > $fixture_home/code/athenaeum/projects/widget/system-prompts/astra.md
 print -r -- '{"model":"test-model","effort":"high"}' > $room/config.json
+print -r -- \
+    '{"address":"widget-astra","model":"astra-model","effort":"xhigh"}' \
+    > $seat/config.json
 
 cat > $work/runner.zsh <<'EOF'
 emulate -L zsh
@@ -26,6 +31,10 @@ function codex_app_server_ensure { :; }
 function codex_nudge_bin { print -r -- "$MUSTER_TEST_WORK/bin/rpc"; }
 typeset o_slug=$1
 shift
+if [[ ${1:-} == astra ]]; then
+    typeset o_seat=$1
+    shift
+fi
 :execute:codex:adopt-system-prompt "$@"
 EOF
 
@@ -44,6 +53,13 @@ if [[ $1 == -L && $2 == muster-collaboration && $3 == has-session ]]; then
         exit 0
     fi
     print -u2 -- 'can'\''t find session: widget'
+    exit 1
+fi
+if [[ $1 == -L && $2 == muster-codex && $3 == has-session ]]; then
+    if [[ ${FAKE_SEAT_ACTIVE:-0} == 1 ]]; then
+        exit 0
+    fi
+    print -u2 -- 'can'\''t find session: widget-astra'
     exit 1
 fi
 print -u2 -- "unexpected tmux invocation: $*"
@@ -90,9 +106,21 @@ function reset_state {
     rm -f $room/sid.previous.json $work/log/*(N)
     rm -rf $state/codex/nudges
 }
+function reset_seat_state {
+    print -r -- '"astra-parent"' > $seat/sid.json
+    rm -f $seat/sid.previous.json $seat/system-prompt.md $work/log/*(N)
+    rm -rf $state/codex/nudges
+}
 function run {
     HOME=$fixture_home MUSTER_STATE_HOME=$state PATH=$fake_bin:$PATH \
         "$@" zsh $work/runner.zsh widget > $work/out 2> $work/err
+    run_code=$?
+    run_out=$(<$work/out)
+    run_err=$(<$work/err)
+}
+function run_seat {
+    HOME=$fixture_home MUSTER_STATE_HOME=$state PATH=$fake_bin:$PATH \
+        "$@" zsh $work/runner.zsh widget astra > $work/out 2> $work/err
     run_code=$?
     run_out=$(<$work/out)
     run_err=$(<$work/err)
@@ -126,6 +154,32 @@ check 'parent thread is preserved for recovery' \
     equals "$(jq -r . $room/sid.previous.json)" parent-thread
 check 'installed prompt snapshot matches the source' \
     cmp $fixture_home/code/athenaeum/docs/system-prompt.md $room/system-prompt.md
+
+reset_seat_state
+run_seat env
+check 'cold Astra adoption succeeds' succeeded
+check 'Astra fork receives its parent thread' \
+    equals "$(<$work/log/fork-parent)" astra-parent
+check 'Astra fork receives the short system prompt and seat settings' jq -e \
+    --arg prompt $'Generic system prompt.\n' \
+    '.baseInstructions == $prompt and .model == "astra-model" and
+     .config.model_reasoning_effort == "xhigh"' $work/log/fork-config.json
+check 'Astra fork retains its developer instructions' jq -e \
+    --arg instructions $'Astra developer instructions.\n' \
+    '.developerInstructions == $instructions' $work/log/fork-config.json
+check 'Astra fork becomes the standing thread' \
+    equals "$(jq -r . $seat/sid.json)" child-thread
+check 'Astra parent is preserved for recovery' \
+    equals "$(jq -r . $seat/sid.previous.json)" astra-parent
+check 'Astra prompt snapshot matches the source' \
+    cmp $fixture_home/code/athenaeum/docs/system-prompt.md $seat/system-prompt.md
+
+reset_seat_state
+run_seat env FAKE_SEAT_ACTIVE=1
+check 'running Astra popup is rejected' rejected
+check 'popup refusal leaves the Astra thread unchanged' \
+    equals "$(jq -r . $seat/sid.json)" astra-parent
+check 'popup refusal does not fork' test ! -e $work/log/fork-config.json
 
 reset_state
 run env FAKE_TUI_ACTIVE=1

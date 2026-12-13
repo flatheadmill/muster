@@ -64,6 +64,22 @@ else
             mkdir -p "$MUSTER_STATE_HOME/codex/nudges/responses"
             :execute:codex:nudge
             ;;
+        (start-astra)
+            codex_session_start \
+                "$o_slug" \
+                "$MUSTER_STATE_HOME/codex/$o_slug/seats/astra/sid.json" \
+                "${o_slug}-astra" \
+                gpt-6.2-astra \
+                xhigh
+            ;;
+        (start-sol)
+            codex_session_start \
+                "$o_slug" \
+                "$MUSTER_STATE_HOME/codex/$o_slug/seats/sol/sid.json" \
+                "${o_slug}-sol" \
+                gpt-6.2-sol \
+                xhigh
+            ;;
         (*) exit 98 ;;
     esac
 fi
@@ -172,6 +188,15 @@ check 'resume permissions admit Missive reader state updates' jq -e \
 check 'named permission profile admits the Missive state directory' jq -e \
     --arg path "$fixture_home/.local/state/missive" \
     '.config.permissions.muster.workspace_roots[$path] == true' "$work/out"
+check 'resume permissions admit Hobnob participant state' jq -e \
+    --arg path "$fixture_home/.local/state/hobnob" \
+    '.runtimeWorkspaceRoots | index($path) != null' "$work/out"
+check 'named permission profile admits the Hobnob state directory' jq -e \
+    --arg path "$fixture_home/.local/state/hobnob" \
+    '.config.permissions.muster.workspace_roots[$path] == true' "$work/out"
+check 'named permission profile admits the Hobnob participant socket' jq -e \
+    --arg path "$fixture_home/.local/state/hobnob/participant.socket" \
+    '.config.permissions.muster.network.unix_sockets[$path] == "allow"' "$work/out"
 check 'resume configuration disables spawned agents' jq -e \
     '.config.agents.enabled == false and
      .config.features.multi_agent == false and
@@ -264,6 +289,28 @@ check 'new main thread receives its developer instructions' jq -e \
     '.developerInstructions == $instructions' "$work/log/start.json"
 check 'new main thread snapshots the generic system prompt' \
     equals "$(<"$state/codex/widget/system-prompt.md")" 'System prompt.'
+
+rm -f "$work/log/start.json"
+runner start-astra widget
+check 'new Astra creation succeeds' succeeded
+check 'new Astra thread receives the short system prompt' jq -e \
+    --arg prompt $'System prompt.\n' \
+    '.baseInstructions == $prompt and .model == "gpt-6.2-astra" and
+     .config.model_reasoning_effort == "xhigh"' "$work/log/start.json"
+check 'new Astra thread snapshots the short system prompt beside its SID' \
+    equals "$(<"$state/codex/widget/seats/astra/system-prompt.md")" 'System prompt.'
+rm -rf "$state/codex/widget/seats/astra"
+
+rm -f "$work/log/start.json"
+runner start-sol widget
+check 'new Sol creation succeeds' succeeded
+check 'new Sol thread receives the short system prompt' jq -e \
+    --arg prompt $'System prompt.\n' \
+    '.baseInstructions == $prompt and .model == "gpt-6.2-sol" and
+     .config.model_reasoning_effort == "xhigh"' "$work/log/start.json"
+check 'new Sol thread snapshots the short system prompt beside its SID' \
+    equals "$(<"$state/codex/widget/seats/sol/system-prompt.md")" 'System prompt.'
+rm -rf "$state/codex/widget/seats/sol"
 check 'TUI probe uses the same preference' \
     settings_match gpt-6-astra high "$work/log/probe.json"
 check 'TUI probe does not override the thread system prompt' jq -e \

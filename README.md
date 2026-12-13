@@ -73,6 +73,11 @@ Missive receives the corresponding narrow roots, normally `~/.config/missive`
 and `~/.local/state/missive`, so its Keycloak session renewal, aliases, durable
 readers, cursors, locks, and send evidence remain usable inside the sandbox.
 
+Hobnob's state directory, normally `~/.local/state/hobnob`, is writable and its
+`participant.socket` is admitted explicitly. This lets a standing window use
+Hobnob's credentialless resident commands without admitting the operator socket,
+Hobnob configuration, or DLS credential inventory.
+
 The main window participant defaults to `gpt-6.2-sol` with `medium` reasoning effort. A window can save its own model and effort preference:
 
 ```console
@@ -137,18 +142,21 @@ After changing the setting, close the Codex TUIs, restart Muster's shared Codex 
 
 ## Prompts
 
-`muster prompt` prints the generic Codex base instructions from
+`muster prompt base` prints the generic Codex base instructions from
 `~/code/athenaeum/docs/system-prompt.md`. Pane and seat context belong to
 separate developer instructions and are not part of this command.
 
 ```console
-$ muster prompt
+$ muster prompt base
+$ muster prompt seat --slug widget --seat main
+$ muster prompt seat --slug widget --seat astra
 ```
 
 Muster stores this prompt as the base instructions when it creates a new main
 Codex thread. Existing threads retain the base instructions with which they
-were created. Named Codex seats do not receive this shared base-instruction
-override.
+were created. Astra and Sol seats receive the same short base instructions in
+place of Codex's model-supplied behavior instructions. Other named seats retain
+the model-supplied base.
 
 Muster looks for participant-specific developer instructions beside the project:
 
@@ -169,6 +177,8 @@ its conversation history, stop its Codex TUI and run:
 
 ```console
 $ muster codex adopt-system-prompt --slug widget
+$ muster codex adopt-system-prompt --slug widget --seat astra
+$ muster codex adopt-system-prompt --slug widget --seat sol
 ```
 
 Muster creates a persistent fork, verifies it, preserves the old thread ID in
@@ -237,6 +247,26 @@ for that address when it should participate in the workspace conversation.
 ```console
 $ muster messages monitor --slug widget-grok
 ```
+
+## Neon
+
+From tmux, open Antigravity CLI with `Ctrl+A N` or run:
+
+```console
+$ muster neon run --slug widget
+```
+
+The private session runs `gemini-4-neon-xhigh` from `~/pane/widget` with
+`~/code` and Muster's state root added as workspace directories. Muster grants
+scoped write permission to the state root so sandboxed message commands can
+update inbox cursors. On first launch it sends one `Ping.` to register the conversation UUID in
+`neon/widget/sid` under Muster state. Reopening attaches to the running
+session or resumes that UUID. If registration fails, see `muster neon run
+--help` before retrying. Trust decisions remain with the user.
+
+The address is `widget-neon`. Neon uses `muster messages listen` as a one-shot
+background listener, re-arms it before reading after exit zero and never
+substitutes `messages monitor` or inbox polling.
 
 ## OMP
 

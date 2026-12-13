@@ -64,9 +64,11 @@ function codex_main_settings {
 }
 
 function codex_system_prompt {
-    typeset slug=$1
-    muster_state_root
-    typeset directory=$REPLY/codex/$slug
+    typeset slug=$1 directory=${2:-}
+    if [[ -z $directory ]]; then
+        muster_state_root
+        directory=$REPLY/codex/$slug
+    fi
     typeset prompt=$directory/system-prompt.md
     mkdir -p -- $directory || abend 'fatal: unable to create Codex state: %s' "$directory"
     typeset staged=$(mktemp $directory/.prompt.XXXXXX) \
@@ -74,6 +76,11 @@ function codex_system_prompt {
     muster_prompt > $staged || abend 'fatal: unable to read system prompt'
     mv $staged $prompt || abend 'fatal: unable to install system prompt'
     REPLY=$prompt
+}
+
+function codex_uses_muster_system_prompt {
+    typeset slug=$1 address=$2
+    [[ $address == $slug || $address == ${slug}-astra || $address == ${slug}-sol ]]
 }
 
 function codex_developer_instructions {
@@ -111,6 +118,8 @@ function codex_daemon_settings {
     typeset postcard_state_root=${XDG_STATE_HOME:-$HOME/.local/state}/postcard
     typeset missive_config_root=${XDG_CONFIG_HOME:-$HOME/.config}/missive
     typeset missive_state_root=${XDG_STATE_HOME:-$HOME/.local/state}/missive
+    typeset hobnob_state_root=${XDG_STATE_HOME:-$HOME/.local/state}/hobnob
+    typeset hobnob_socket=$hobnob_state_root/participant.socket
     typeset ssh_socket=$HOME/.ssh/agent/local
     typeset dls_socket=${DLS_SOCKET:-${XDG_RUNTIME_DIR:-$HOME/.local/state/dls}/dls.socket}
     typeset mcp_url="http://localhost:6502/mcp/$slug"
@@ -137,6 +146,8 @@ function codex_daemon_settings {
         --arg postcard_state_root "$postcard_state_root" \
         --arg missive_config_root "$missive_config_root" \
         --arg missive_state_root "$missive_state_root" \
+        --arg hobnob_state_root "$hobnob_state_root" \
+        --arg hobnob_socket "$hobnob_socket" \
         --arg muster_root "$muster_root" \
         --arg ssh_socket "$ssh_socket" \
         --arg dls_socket "$dls_socket" \
@@ -146,7 +157,7 @@ function codex_daemon_settings {
         ({
             model: $model,
             cwd: $cwd,
-            runtimeWorkspaceRoots: [$code_root, $pane_root, $muster_root, $pinniped_root, $postcard_config_root, $postcard_state_root, $missive_config_root, $missive_state_root],
+            runtimeWorkspaceRoots: [$code_root, $pane_root, $muster_root, $pinniped_root, $postcard_config_root, $postcard_state_root, $missive_config_root, $missive_state_root, $hobnob_state_root],
             approvalPolicy: "on-request",
             approvalsReviewer: "auto_review",
             permissions: "muster",
@@ -163,13 +174,15 @@ function codex_daemon_settings {
                             ($postcard_config_root): true,
                             ($postcard_state_root): true,
                             ($missive_config_root): true,
-                            ($missive_state_root): true
+                            ($missive_state_root): true,
+                            ($hobnob_state_root): true
                         },
                         network: {
                             enabled: true,
                             unix_sockets: {
                                 ($dls_socket): "allow",
-                                ($ssh_socket): "allow"
+                                ($ssh_socket): "allow",
+                                ($hobnob_socket): "allow"
                             }
                         }
                     }
@@ -241,12 +254,14 @@ function codex_pane_configure {
     typeset postcard_state_root=${XDG_STATE_HOME:-$HOME/.local/state}/postcard
     typeset missive_config_root=${XDG_CONFIG_HOME:-$HOME/.config}/missive
     typeset missive_state_root=${XDG_STATE_HOME:-$HOME/.local/state}/missive
+    typeset hobnob_state_root=${XDG_STATE_HOME:-$HOME/.local/state}/hobnob
+    typeset hobnob_socket=$hobnob_state_root/participant.socket
     typeset ssh_socket=$HOME/.ssh/agent/local
     typeset dls_socket=${DLS_SOCKET:-${XDG_RUNTIME_DIR:-$HOME/.local/state/dls}/dls.socket}
     muster_state_root
     typeset muster_root=$REPLY
     typeset stage config_tmp staged_tmp validation
-    typeset code_root_toml pane_root_toml pinniped_root_toml postcard_config_root_toml postcard_state_root_toml missive_config_root_toml missive_state_root_toml muster_root_toml ssh_socket_toml dls_socket_toml
+    typeset code_root_toml pane_root_toml pinniped_root_toml postcard_config_root_toml postcard_state_root_toml missive_config_root_toml missive_state_root_toml hobnob_state_root_toml hobnob_socket_toml muster_root_toml ssh_socket_toml dls_socket_toml
 
     code_root_toml=$(jq -Rn --arg value "$code_root" '$value') || return
     pane_root_toml=$(jq -Rn --arg value "$pane_root" '$value') || return
@@ -255,6 +270,8 @@ function codex_pane_configure {
     postcard_state_root_toml=$(jq -Rn --arg value "$postcard_state_root" '$value') || return
     missive_config_root_toml=$(jq -Rn --arg value "$missive_config_root" '$value') || return
     missive_state_root_toml=$(jq -Rn --arg value "$missive_state_root" '$value') || return
+    hobnob_state_root_toml=$(jq -Rn --arg value "$hobnob_state_root" '$value') || return
+    hobnob_socket_toml=$(jq -Rn --arg value "$hobnob_socket" '$value') || return
     muster_root_toml=$(jq -Rn --arg value "$muster_root" '$value') || return
     ssh_socket_toml=$(jq -Rn --arg value "$ssh_socket" '$value') || return
     dls_socket_toml=$(jq -Rn --arg value "$dls_socket" '$value') || return
@@ -295,8 +312,10 @@ function codex_pane_configure {
             "$postcard_state_root_toml" \
             "$missive_config_root_toml" \
             "$missive_state_root_toml" \
+            "$hobnob_state_root_toml" \
             "$dls_socket_toml" \
             "$ssh_socket_toml" \
+            "$hobnob_socket_toml" \
             >> $stage/config.toml <<'        EOF'
 
             [permissions.muster]
@@ -311,11 +330,13 @@ function codex_pane_configure {
             %s = true
             %s = true
             %s = true
+            %s = true
 
             [permissions.muster.network]
             enabled = true
 
             [permissions.muster.network.unix_sockets]
+            %s = "allow"
             %s = "allow"
             %s = "allow"
         EOF
@@ -419,8 +440,8 @@ function codex_session_start {
             || abend 'fatal: unable to prepare codex session id for slug %s' "$slug"
 
         codex_daemon_settings $slug $address $model $effort
-        if [[ $address == $slug ]]; then
-            codex_system_prompt $slug
+        if codex_uses_muster_system_prompt $slug $address; then
+            codex_system_prompt $slug $sid_dir
             codex_daemon_resume_config=$(jq -c --rawfile prompt "$REPLY" \
                 '. + {baseInstructions: $prompt}' <<< "$codex_daemon_resume_config") \
                 || abend 'fatal: unable to encode system prompt'

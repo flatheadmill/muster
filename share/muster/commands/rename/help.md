@@ -28,5 +28,9 @@ Both OMP seat directories and their declarations move with the room, as do the
 audit and bench mailboxes. Legacy-address retirement follows the renamed seat
 layout. Stop both private OMP seats before renaming; an unfinished OMP
 migration at either name must be recovered first.
+
+Stop the private Neon session before renaming. Muster moves the registration
+and mailbox, preserving the Antigravity conversation UUID. It does not edit
+Antigravity's own conversation data.
 ## OPTIONS
 > options

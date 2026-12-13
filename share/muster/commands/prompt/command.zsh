@@ -3,10 +3,9 @@ function :help:prompt {
 }
 
 function :args:prompt {
-    eval "$(args -bx h,help -- "$@")"
+    eval "$(args -CU -bx h,help -- "$@")"
 }
 
 function :execute:prompt {
-    (( $# == 0 )) || abend 'fatal: muster prompt takes no arguments'
-    muster_prompt
+    delegate "$@"
 }

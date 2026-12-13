@@ -25,7 +25,18 @@ function muster_rename_add_move {
 function muster_rename_revalidate_plan {
     typeset source destination entry name
     integer index
-    ( muster_omp_state $o_slug; muster_omp_state $o_to ) || return 1
+    # Neon may have started during preflight. Its pane checks rename.lock
+    # before registration, so check again once we hold the lock.
+    (
+        muster_omp_state $o_slug
+        muster_omp_state $o_to
+        muster_rename_neon_stopped
+    ) || return 1
+    typeset neon=$muster_rename_state/neon/$o_slug
+    if muster_rename_exists $neon && ! (( ${muster_rename_sources[(Ie)$neon]} )); then
+        print -ru2 -- "fatal: Neon state appeared during preflight: $neon"
+        return 1
+    fi
     for entry in $muster_rename_state/messages/*(N); do
         name=${entry:t}
         [[ $name != $o_to && $name != $o_to-* ]] || {
@@ -51,21 +62,25 @@ function muster_rename_revalidate_plan {
 }
 
 function muster_rename_require_session_absent {
-    typeset server=$1 name=$2 description=$3
-    if [[ $server == muster-omp ]]; then
-        if muster_omp_session_exists $name; then
-            abend 'fatal: %s participant session exists: %s' "$description" "$name"
-        fi
-        return 0
-    fi
-    if [[ $server == muster-claude ]]; then
-        if muster_claude_session_exists $name; then
+    typeset server=$1 name=$2 description=$3 label=
+    case $server in
+        (muster-omp) label=OMP ;;
+        (muster-claude) label=Claude ;;
+        (muster-neon) label=Neon ;;
+    esac
+    if [[ -n $label ]]; then
+        if muster_private_tmux_session_exists $server $name $label; then
             abend 'fatal: %s participant session exists: %s' "$description" "$name"
         fi
         return 0
     fi
     env -u TMUX tmux -L $server has-session -t "=$name" 2>/dev/null &&
         abend 'fatal: %s participant session exists: %s' "$description" "$name"
+}
+
+function muster_rename_neon_stopped {
+    muster_rename_require_session_absent muster-neon ${o_slug}-neon source
+    muster_rename_require_session_absent muster-neon ${o_to}-neon destination
 }
 
 function muster_rename_backup {
@@ -312,7 +327,8 @@ function :execute:rename {
     typeset result=1
     {
         typeset root
-        for root in codex claude fable grok omp; do
+        muster_omp_directory $muster_rename_state/neon
+        for root in codex claude fable grok neon omp; do
             muster_rename_add_move \
                 $muster_rename_state/$root/$o_slug \
                 $muster_rename_state/$root/$o_to
@@ -380,6 +396,7 @@ function :execute:rename {
         muster_rename_require_session_absent muster-claude ${o_to}-fable destination
         muster_rename_require_session_absent muster-grok ${o_slug}-grok source
         muster_rename_require_session_absent muster-grok ${o_to}-grok destination
+        muster_rename_neon_stopped
         muster_rename_require_session_absent muster-omp $o_slug source
         muster_rename_require_session_absent muster-omp $o_to destination
         for seat in audit bench; do
@@ -531,7 +548,7 @@ function :execute:rename {
                 abend 'fatal: cannot inspect tmux window: %s' "$window_id"
             for command in ${(f)window_panes}; do
                 case $command in
-                (codex|claude|grok|omp)
+                (codex|claude|grok|agy|antigravity|omp)
                     abend 'fatal: stop the %s process in tmux window %s before renaming' \
                         "$command" "$window_id"
                     ;;

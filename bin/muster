@@ -93,6 +93,16 @@ function muster_private_tmux_new_session {
     env "${muster_private_tmux_environment[@]}" tmux "$@"
 }
 
+function muster_private_tmux_session_exists {
+    typeset server=$1 address=$2 label=$3 diagnostic
+    diagnostic=$(env -u TMUX LC_ALL=C tmux -L $server has-session -t "=$address" 2>&1) && return 0
+    case $diagnostic in
+        ("can't find session: "*|"no server running on "*|"error connecting to "*" (No such file or directory)")
+            return 1 ;;
+        (*) abend 'fatal: cannot inspect %s private sessions: %s' "$label" "$diagnostic" ;;
+    esac
+}
+
 function muster_tmux_terminal_color {
     typeset setting
     setting=$(tmux show-environment -g $1 2>/dev/null) || return
@@ -204,13 +214,7 @@ function muster_omp_require_stopped {
 }
 
 function muster_omp_session_exists {
-    typeset diagnostic
-    diagnostic=$(env -u TMUX LC_ALL=C tmux -L muster-omp has-session -t "=$1" 2>&1) && return 0
-    case $diagnostic in
-        ("can't find session: "*|"no server running on "*|"error connecting to "*" (No such file or directory)")
-            return 1 ;;
-        (*) abend 'fatal: cannot inspect OMP private sessions: %s' "$diagnostic" ;;
-    esac
+    muster_private_tmux_session_exists muster-omp "$1" OMP
 }
 
 function muster_omp_policy {
@@ -357,16 +361,6 @@ function muster_claude_address_ready {
     fi
 }
 
-function muster_claude_session_exists {
-    typeset diagnostic
-    diagnostic=$(env -u TMUX LC_ALL=C tmux -L muster-claude has-session -t "=$1" 2>&1) && return 0
-    case $diagnostic in
-        ("can't find session: "*|"no server running on "*|"error connecting to "*" (No such file or directory)")
-            return 1 ;;
-        (*) abend 'fatal: cannot inspect Claude private sessions: %s' "$diagnostic" ;;
-    esac
-}
-
 function muster_claude_session_id {
     typeset profile=$1 slug=$2
     muster_state_root
@@ -496,7 +490,7 @@ function muster_claude_run {
     muster_claude_profile $profile $slug
 
     if [[ $profile == claude ]]; then
-        if muster_claude_session_exists ${slug}-claude; then
+        if muster_private_tmux_session_exists muster-claude ${slug}-claude Claude; then
             abend 'fatal: stop the legacy Claude session before launching Opus: %s-claude' "$slug"
         fi
         muster_claude_address_ready $slug

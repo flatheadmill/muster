@@ -11,6 +11,8 @@ in Muster's persisted state. Each row contains the primary window, participant
 address, and harness. Codex rows also contain the persisted thread ID.
 Opus rows have address `<slug>-opus` and harness `claude`, read from the
 unchanged `claude/<slug>/sid` registration.
+Neon rows have address `<slug>-neon` and harness `antigravity`, read from
+`neon/<slug>/sid`. An incomplete bootstrap without a SID is not a registration.
 
 The inventory includes detached participants. It describes durable
 registrations and makes no claim that a client, popup, or process is currently
