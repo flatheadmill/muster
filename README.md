@@ -140,6 +140,21 @@ The option requires an OpenAI model using Responses Lite, including `gpt-6.2-ast
 
 After changing the setting, close the Codex TUIs, restart Muster's shared Codex app-server when its turns have finished, and reopen the TUIs. Then select the desired effort in the TUI. Verify that `codex features list` reports `reasoning_effort_override` as `true`; a running app-server must restart to pick up the configuration change.
 
+## Nudge schedules
+
+`muster nudge cron` parses one quoted five-field expression. It prints a
+calendar as JSON without installing a timer or submitting a prompt.
+
+```console
+$ muster nudge cron '0 8 1,15 1 5-7'
+{"minute":[0],"hour":[8],"day_of_month":[1,15],"month":[1],"weekday":[0,5,6],"day_match":"or"}
+```
+
+This matches 08:00 in January on the first and fifteenth **or** on any
+Friday, Saturday or Sunday. The five arrays are sorted and deduplicated.
+`day_match` is `and` when either day field starts with `*`, otherwise `or`.
+See `muster nudge cron --help` for ranges, names and steps.
+
 ## Prompts
 
 `muster prompt base` prints the generic Codex base instructions from
