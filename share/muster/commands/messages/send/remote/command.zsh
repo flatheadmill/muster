@@ -56,7 +56,8 @@ function :execute:messages:send:remote {
     if [[ $slug != putter ]] && muster_codex_address_resolve $slug; then
         typeset window_slug=$muster_codex_address_window
         typeset seat=$muster_codex_address_seat
-        typeset nudge="You have messages: \`muster messages read --slug $slug\`."
+        muster_mailbox_prompt "$slug"
+        typeset nudge=$REPLY
         typeset -a nudge_args=( --slug $window_slug )
         [[ -z $seat ]] || nudge_args+=( --seat $seat )
         if ! print -r -- "$nudge" |

@@ -57,6 +57,22 @@ function :execute:codex:tui {
     "${zshctl[argzero]:A}" codex nudge "${(@)nudge_args}" >/dev/null \
         || abend 'fatal: unable to configure daemon-backed Codex session'
 
+    # A turn may have been accepted immediately before shutdown, without
+    # reading its inbox. The mailbox cursor is the evidence on return.
+    typeset -a mailbox_prompt=()
+    typeset timeout_command
+    integer peek_status=2
+    if timeout_command=$(muster_timeout_command && print -r -- "$REPLY"); then
+        "$timeout_command" -k 1s 3s "${zshctl[argzero]:A}" messages peek --slug "$address" </dev/null
+        peek_status=$?
+    fi
+    case $peek_status in
+        (0) muster_mailbox_prompt "$address"; mailbox_prompt=( "$REPLY" ) ;;
+        (1) ;; # Empty mailbox.
+        (124|137) print -u2 -- "warning: mailbox check for $address timed out. Opening Codex." ;;
+        (*) print -u2 -- "warning: could not check mailbox for $address. Opening Codex." ;;
+    esac
+
     exec codex resume --remote "unix://$codex_daemon_socket" \
-        "${(@)codex_daemon_cli_args}" "${(@)codex_args}" "$session_id"
+        "${(@)codex_daemon_cli_args}" "${(@)codex_args}" "$session_id" "${(@)mailbox_prompt}"
 }

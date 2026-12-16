@@ -1,0 +1,16 @@
+#!/bin/zsh -f
+setopt err_exit
+case $1 in
+    (mcp) print -r -- '[mcp_servers.o]' > "$CODEX_HOME/config.toml" ;;
+    (app-server) [[ $2 == --strict-config ]] ;;
+    (resume)
+        # A scripted returning window only reads if given the precise prompt.
+        typeset expected='You have messages: '$(printf '\140muster messages read --slug %s\140.' "$MUSTER_SLUG")
+        if [[ $argv[-1] == "$expected" ]]; then
+            print -r -- "$expected" >> "$MUSTER_STATE_HOME/attachments"
+            muster messages read --slug "$MUSTER_SLUG"
+        else
+            print -r -- 'no mailbox prompt' >> "$MUSTER_STATE_HOME/attachments"
+        fi ;;
+    (*) exit 98 ;;
+esac

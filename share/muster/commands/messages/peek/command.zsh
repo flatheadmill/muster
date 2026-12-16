@@ -16,7 +16,12 @@ function :execute:messages:peek {
     muster_address $o_slug
     typeset payload=$(jq -cn --arg slug "$o_slug" '{ slug: $slug }')
 
-    typeset response=$(muster_messages_remote peek "$payload") || return $?
+    typeset response=$(muster_messages_remote peek "$payload") || {
+        integer transport_status=$?
+        # Only a confirmed empty inbox may return one.
+        (( transport_status == 1 )) && return 2
+        return $transport_status
+    }
     typeset result_status=$(jq -er '.status | strings' <<< "$response" 2>/dev/null) || {
         print -u2 'fatal: message host returned no valid status'
         return 2

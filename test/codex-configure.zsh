@@ -167,6 +167,9 @@ check 'named permission profile admits the Pinniped directory' jq -e \
 check 'resume permissions admit Postcard credential renewal' jq -e \
     --arg path "$fixture_home/.config/postcard" \
     '.runtimeWorkspaceRoots | index($path) != null' "$work/out"
+check 'the resume profile admits the local Postcard follow control socket' jq -e \
+    --arg socket "$fixture_home/.local/state/postcard/follows/control.sock" \
+    '.config.permissions.muster.network.unix_sockets[$socket] == "allow"' "$work/out"
 check 'named permission profile admits Postcard credentials' jq -e \
     --arg path "$fixture_home/.config/postcard" \
     '.config.permissions.muster.workspace_roots[$path] == true' "$work/out"

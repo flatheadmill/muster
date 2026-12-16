@@ -279,6 +279,12 @@ function muster_messages_configure {
     [[ ! -f $config ]] || source $config
 }
 
+# The same instruction is used for an ordinary wake and an unread mailbox
+# discovered when its Codex window returns.
+function muster_mailbox_prompt {
+    REPLY="You have messages: \`muster messages read --slug $1\`."
+}
+
 function muster_messages_remote {
     typeset operation=$1 payload=$2
     muster_messages_configure
