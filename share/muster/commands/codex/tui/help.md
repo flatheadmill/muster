@@ -19,5 +19,12 @@ preference saved by `muster codex configure`, or `gpt-6.2-sol` with `medium`
 reasoning effort when none is saved. A named seat uses its recorded model and
 effort. Arguments after `--` are passed to Codex; interactive `/model` choices
 last until Muster next reapplies the saved preference.
+
+On attachment Muster checks the selected participant’s unread mailbox. If mail
+is waiting, the TUI receives the ordinary mailbox read instruction as its initial
+prompt. The check has a three-second deadline. If it times out or fails, Muster
+prints a warning and opens Codex. An interrupted turn can leave mail unread
+even after its wake was accepted. A TUI left open across an app-server restart
+can reconnect directly and bypass this check.
 ## OPTIONS
 > options

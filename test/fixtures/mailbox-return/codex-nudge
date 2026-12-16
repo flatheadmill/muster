@@ -1,0 +1,33 @@
+#!/bin/zsh -f
+# Transport boundary of the actual nudge relay in the disposable CLI tree.
+# The stand-in has a real PID/socket lifecycle, but never opens a Codex session.
+setopt err_exit no_bgnice
+typeset socket='' thread='' op=turn
+while (( $# )); do
+    case $1 in
+        (--socket) socket=$2; shift ;;
+        (--thread) thread=$2; shift ;;
+        (--start-server|--probe|--initialize-only) op=$1 ;;
+        (--resume-config|--log) shift ;;
+    esac
+    shift
+done
+case $op in
+    (--start-server)
+        (
+            zmodload zsh/net/socket zsh/zselect
+            zsocket -l "$socket" || exit 1
+            trap 'command rm -f -- "$socket"; exit 0' TERM
+            while true; do zselect -t 10 || :; done
+        ) </dev/null >/dev/null 2>&1 &!
+        print -r -- "$!" ;;
+    (--initialize-only|--probe) [[ -S $socket ]] || exit 1; print -r -- '{"ok":true}' ;;
+    (turn)
+        typeset prompt=$(cat)
+        if [[ ! -S $socket ]]; then
+            print -r -- rejected >> "$MUSTER_STATE_HOME/turns"
+            exit 1
+        fi
+        print -r -- "accepted $thread $prompt" >> "$MUSTER_STATE_HOME/turns"
+        print -r -- '{"turnId":"fixture-accepted","status":"inProgress"}' ;;
+esac

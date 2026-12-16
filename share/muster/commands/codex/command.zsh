@@ -181,6 +181,7 @@ function codex_daemon_settings {
                             enabled: true,
                             unix_sockets: {
                                 ($dls_socket): "allow",
+                                ($postcard_state_root + "/follows/control.sock"): "allow",
                                 ($ssh_socket): "allow",
                                 ($hobnob_socket): "allow"
                             }
@@ -274,6 +275,7 @@ function codex_pane_configure {
     hobnob_socket_toml=$(jq -Rn --arg value "$hobnob_socket" '$value') || return
     muster_root_toml=$(jq -Rn --arg value "$muster_root" '$value') || return
     ssh_socket_toml=$(jq -Rn --arg value "$ssh_socket" '$value') || return
+    typeset postcard_socket_toml=$(jq -Rn --arg value "$postcard_state_root/follows/control.sock" '$value') || return
     dls_socket_toml=$(jq -Rn --arg value "$dls_socket" '$value') || return
 
     mkdir -p $codex_dir
@@ -314,6 +316,7 @@ function codex_pane_configure {
             "$missive_state_root_toml" \
             "$hobnob_state_root_toml" \
             "$dls_socket_toml" \
+            "$postcard_socket_toml" \
             "$ssh_socket_toml" \
             "$hobnob_socket_toml" \
             >> $stage/config.toml <<'        EOF'
