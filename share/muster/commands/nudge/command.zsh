@@ -12,6 +12,89 @@ function :execute:nudge {
     delegate "$@"
 }
 
+function muster_nudge_home {
+    umask 077
+    muster_state_root
+    nudge_home=$REPLY/nudge
+    muster_omp_directory "$nudge_home"
+    mkdir -p -- "$nudge_home" || abend 'fatal: cannot create %s' "$nudge_home"
+}
+
+function muster_nudge_file {
+    [[ -n ${1:-} ]] || abend 'fatal: --name is required'
+    muster_address "$1"
+    nudge_file=$nudge_home/$1.json
+}
+
+# Hold this in the process that actually changes the record, including across
+# the delivery attempt. A competing tick can safely leave the work for later.
+function muster_nudge_lock {
+    zmodload zsh/system || return
+    typeset lock=$nudge_home/.lock
+    ! muster_omp_exists "$lock" || muster_omp_file "$lock"
+    : >> "$lock" && zsystem flock -t 0 -f nudge_fd "$lock" ||
+        abend 'fatal: cannot lock nudge state: %s' "$lock"
+}
+
+function muster_nudge_now {
+    zmodload zsh/datetime || return
+    REPLY=$(( EPOCHSECONDS / 60 * 60 ))
+}
+
+# A record and its delivery state move together. Never truncate the old copy,
+# even when writing the receipt after an external side effect.
+function muster_nudge_write {
+    typeset staged
+    staged=$(mktemp "$nudge_home/.nudge.XXXXXX") ||
+        abend 'fatal: cannot stage %s' "$nudge_file"
+    {
+        jq -ce "$@" > "$staged" && mv -f -- "$staged" "$nudge_file" ||
+            abend 'fatal: cannot write %s' "$nudge_file"
+        staged=
+    } always {
+        [[ -z $staged ]] || rm -f -- "$staged"
+    }
+}
+
+# Keep prompt text out of argv. Decode only the small fields the scheduler
+# needs; in particular never treat malformed state as an unclaimed minute.
+function muster_nudge_read {
+    muster_omp_file "$nudge_file"
+    typeset metadata
+    metadata=$(jq -ers --arg name "${nudge_file:t:r}" '
+        def minute: type == "number" and . >= 0 and . < 1e12 and . % 60 == 0 and . == floor;
+        def token: type == "string" and length > 0 and (test("[[:cntrl:]]") | not);
+        select(length == 1) | .[0] |
+        select(.version == 1 and .name == $name and (.slug | token) and
+            has("seat") and (.seat == null or (.seat | token and . != "-")) and (.thread | token) and
+            (.cron | type == "string" and (test("[\r\n\u0000]") | not)) and
+            (.prompt | type == "string" and test("\\S")) and
+            (.cursor | minute) and has("last") and
+            (.last == null or ((.last.minute | minute) and .last.minute <= .cursor)) and
+            (.coalesced | type == "number" and . >= 0 and . == floor) and
+            has("pending") and (.pending == null or
+                ((.pending.minute | minute and . > 0) and .pending.minute <= .cursor and
+                 .pending.minute > (.last.minute // 0) and
+                 .pending.minute > (.resolution.minute // 0) and
+                 (.pending.state == "waiting" or .pending.state == "uncertain")))) |
+        .slug, (.seat // "-"), .thread, .cron, .cursor,
+        (.pending.minute // 0), (.pending.state // "none")
+    ' "$nudge_file") || abend 'fatal: invalid nudge record: %s' "$nudge_file"
+    typeset -a fields=( "${(@f)metadata}" )
+    (( ${#fields} == 7 )) || abend 'fatal: invalid nudge record: %s' "$nudge_file"
+    muster_window_slug "$fields[1]"
+    nudge_target=( --slug "$fields[1]" )
+    if [[ $fields[2] != - ]]; then
+        muster_window_slug "$fields[2]"
+        nudge_target+=( --seat "$fields[2]" )
+    fi
+    nudge_thread=$fields[3]
+    nudge_cron=$fields[4]
+    cursor=$fields[5]
+    due=$fields[6]
+    pending=$fields[7]
+}
+
 # The field parser supplies the domain, optional names and diagnostic context.
 # Only validated, bounded decimal strings may enter shell arithmetic.
 function muster_nudge_cron_value {
