@@ -16,9 +16,10 @@ Set the window slug shown in the notification title.
 `muster tap` sends a desktop notification with the given message and an audible
 signal. The notification title identifies the window that sent it.
 
-Sandboxed agents must run this command outside the sandbox. `terminal-notifier`
-needs access to the macOS notification service, and a sandboxed invocation may
-abort without sending the notification.
+Inside tmux, Muster asks the existing tmux server to run `terminal-notifier`.
+This keeps the ordinary command usable from a sandboxed Codex turn without an
+approval or escalation: the long-running tmux server owns notification
+delivery. Outside tmux, Muster invokes `terminal-notifier` directly.
 
 ```
 muster tap --slug patina 'Review requested.'
