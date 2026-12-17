@@ -342,6 +342,7 @@ function codex_pane_configure {
             %s = "allow"
             %s = "allow"
             %s = "allow"
+            %s = "allow"
         EOF
 
         validation=$(CODEX_HOME=$stage codex app-server --strict-config </dev/null 2>&1) \
