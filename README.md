@@ -140,6 +140,81 @@ The option requires an OpenAI model using Responses Lite, including `gpt-6.2-ast
 
 After changing the setting, close the Codex TUIs, restart Muster's shared Codex app-server when its turns have finished, and reopen the TUIs. Then select the desired effort in the TUI. Verify that `codex features list` reports `reasoning_effort_override` as `true`; a running app-server must restart to pick up the configuration change.
 
+## Nudge schedules
+
+Schedule a recurring prompt for an existing Codex participant. Install the
+shared timer once as the logged-in macOS user. The timer runs even when no
+terminal is open. Omit `--seat` to address the main participant.
+
+```console
+$ muster nudge install
+$ muster nudge create --name review --slug widget --seat astra --cron '30 9 * * Mon-Fri' < prompt.txt
+$ muster nudge list
+$ muster nudge show --name review
+$ muster nudge remove --name review
+```
+
+The first eligible minute is the next one after creation. The name must be
+unique. Each private `nudge/<name>.json` under the Muster state root holds the
+original expression, nonblank UTF-8 stdin (including trailing newlines),
+slug, optional seat, registered thread id and delivery state. `list` omits
+prompts. `show` includes them. Removing a schedule discards its prompt,
+pending occurrence and accounting, not a turn already submitted.
+
+### When a turn starts
+
+One per-user LaunchAgent, `com.flatheadmill.muster.nudge`, runs
+`muster nudge tick` at load and every calendar minute. The job exits between
+ticks. Check `launchctl print gui/$UID/com.flatheadmill.muster.nudge`, the
+modification time of `nudge/heartbeat` and `nudge/errors.log`. The timer uses
+the state root selected at installation. To unload it, use
+`launchctl bootout gui/$UID/com.flatheadmill.muster.nudge`; remove its plist
+from `~/Library/LaunchAgents` to prevent loading at the next login.
+
+The evaluator, not launchd, applies cron to each elapsed minute in the Mac's
+local time zone at scan time. It walks actual instants: a repeated clock
+minute can match twice; a nonexistent minute never matches. The cursor
+never runs backwards. After sleep or restart, only the latest due minute
+waits for delivery. Earlier matches increment `coalesced`; `last_coalesced`
+records the count and first and last replaced minutes of the most recent
+batch. The scan covers up to a week per tick and sends nothing until caught
+up. Minute timestamps are Unix seconds.
+
+The standing Codex app-server must be running. If the thread is busy,
+unavailable or no longer registered to this participant, the latest due
+minute stays `waiting`. Renaming a window or replacing a thread does not
+transfer an authorization: remove the old schedule and explicitly recreate it.
+
+Under a lock, the worker marks the minute `uncertain` by atomic replacement
+**before** invoking `muster codex nudge --scheduled-thread`. This mode checks
+the pin again and submits stdin directly, not through the replayable inbox
+relay. A receipt records the accepted turn id, not completion. This is at
+most one automatic attempt per occurrence, not exactly-once delivery. A
+crash or missing receipt blocks only that schedule. Inspect the thread,
+then use its exact `pending.minute`, for example:
+
+```console
+$ muster nudge resolve --name review --minute 1767605400 --accepted
+```
+
+Use `--missed` instead to acknowledge a missed occurrence. Neither choice
+retries it. The next tick coalesces later matches as usual.
+
+### Checking an expression
+
+`muster nudge cron` parses one quoted five-field expression. It prints a
+calendar as JSON without installing a timer or submitting a prompt.
+
+```console
+$ muster nudge cron '0 8 1,15 1 5-7'
+{"minute":[0],"hour":[8],"day_of_month":[1,15],"month":[1],"weekday":[0,5,6],"day_match":"or"}
+```
+
+This matches 08:00 in January on the first and fifteenth **or** on any
+Friday, Saturday or Sunday. The five arrays are sorted and deduplicated.
+`day_match` is `and` when either day field starts with `*`, otherwise `or`.
+See `muster nudge cron --help` for ranges, names and steps.
+
 ## Prompts
 
 `muster prompt base` prints the generic Codex base instructions from
